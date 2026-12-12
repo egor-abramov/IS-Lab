@@ -24,19 +24,14 @@ public abstract class BaseRepository {
     EntityManager em;
 
     protected <T extends OwnedEntity> T findById(Class<T> type, long id) {
-        T entity = em.find(type, id);
-        return entity != null && currentUser.canRead(entity) ? entity : null;
-    }
-
-    protected Predicate visible(CriteriaBuilder cb, Root<?> root) {
-        return currentUser.isAdmin() ? cb.conjunction() : cb.equal(root.get("ownerId"), currentUser.id());
+        return em.find(type, id);
     }
 
     protected <T extends OwnedEntity> List<T> findAll(Class<T> type) {
         CriteriaBuilder cb = em.getCriteriaBuilder();
         CriteriaQuery<T> query = cb.createQuery(type);
         Root<T> root = query.from(type);
-        query.where(visible(cb, root)).orderBy(cb.asc(root.get("id")));
+        query.orderBy(cb.asc(root.get("id")));
         return em.createQuery(query).getResultList();
     }
 

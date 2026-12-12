@@ -32,10 +32,6 @@ public class CurrentUser {
         return get().getRole() == Role.ADMIN;
     }
 
-    public boolean canRead(OwnedEntity entity) {
-        return isAdmin() || Objects.equals(id(), entity.getOwnerId());
-    }
-
     public void requireWrite(OwnedEntity entity) {
         if (!Objects.equals(id(), entity.getOwnerId())) {
             throw new ForbiddenException("изменять можно только собственные данные");

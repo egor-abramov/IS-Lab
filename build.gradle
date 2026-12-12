@@ -1,3 +1,4 @@
+import groovy.xml.XmlParser
 import groovy.xml.XmlUtil
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
@@ -31,6 +32,7 @@ configurations {
 dependencies {
     compileOnly 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
     compileOnly 'org.projectlombok:lombok:1.18.48'
+    implementation 'org.postgresql:postgresql:42.7.4'
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2'
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
@@ -225,6 +227,55 @@ tasks.register('stopServer', Exec) {
     commandLine wildflyScript('jboss-cli') + ['--connect', '--command=shutdown']
     environment 'NOPAUSE', 'true'
     ignoreExitValue = true
+}
+
+def jmeterHome = providers.environmentVariable('JMETER_HOME')
+def jmeterExecutable = windows ? 'jmeter.bat' : 'jmeter'
+def jmeterCommand = jmeterHome.map { file("${it}/bin/${jmeterExecutable}").absolutePath }
+        .orElse(jmeterExecutable)
+
+def registerJmeterPlan = { String taskName, String planName, List<String> properties ->
+    def resultDir = layout.buildDirectory.dir("jmeter/${planName}")
+    def plan = file("jmeter/${planName}.jmx")
+    tasks.register(taskName, Exec) {
+        group = 'verification'
+        description = "Runs ${plan.name} in JMeter CLI mode."
+        workingDir rootDir
+
+        doFirst {
+            def destination = resultDir.get().asFile
+            destination.mkdirs()
+            commandLine([jmeterCommand.get(), '-n', '-t', plan.absolutePath, '-f',
+                         '-l', new File(destination, 'results.jtl').absolutePath,
+                         '-j', new File(destination, 'jmeter.log').absolutePath,
+                         '-Jjmeter.save.saveservice.output_format=xml',
+                         '-Jjmeter.save.saveservice.successful=true'] + properties)
+        }
+
+        doLast {
+            def results = resultDir.get().file('results.jtl').asFile
+            def samples = results.isFile() ? new XmlParser().parse(results).depthFirst().findAll { it.@s != null } : []
+            if (samples.isEmpty() || samples.any { it.@s != 'true' }) {
+                throw new GradleException("JMeter plan ${plan.name} failed. See ${resultDir.get().asFile}")
+            }
+        }
+    }
+}
+
+def jmeterLab2 = registerJmeterPlan('jmeterLab2', 'lab2', [])
+def jmeterRace = registerJmeterPlan('jmeterUniquenessRace', 'uniqueness-race', [
+        "-Jrace.dbConfig=${profileConfig.absolutePath}",
+        "-Jrace.jdbcJar=${layout.buildDirectory.file('libs/postgresql.jar').get().asFile.absolutePath}"
+])
+jmeterRace.configure {
+    dependsOn 'jdbcDriver'
+    mustRunAfter jmeterLab2
+}
+
+tasks.register('jmeter') {
+    group = 'verification'
+    description = 'Runs both JMeter scenarios.'
+    dependsOn jmeterLab2, jmeterRace
 }
 
 test {

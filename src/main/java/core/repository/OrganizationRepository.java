@@ -22,8 +22,7 @@ public class OrganizationRepository extends BaseRepository {
     }
 
     public Organization findByIdForUpdate(long id) {
-        Organization organization = em.find(Organization.class, id, LockModeType.PESSIMISTIC_WRITE);
-        return organization != null && currentUser.canRead(organization) ? organization : null;
+        return em.find(Organization.class, id, LockModeType.PESSIMISTIC_WRITE);
     }
 
     public List<Organization> findAllForUniqueness() {
@@ -49,7 +48,7 @@ public class OrganizationRepository extends BaseRepository {
         Root<Organization> o = query.from(Organization.class);
 
         Order order = asc ? cb.asc(o.get(sortField)) : cb.desc(o.get(sortField));
-        query.where(cb.and(visible(cb, o), filter(cb, o, filterField, filterValue)))
+        query.where(filter(cb, o, filterField, filterValue))
                 .orderBy(order, cb.asc(o.get("id")));
 
         return em.createQuery(query)
@@ -64,7 +63,7 @@ public class OrganizationRepository extends BaseRepository {
         Root<Organization> o = query.from(Organization.class);
 
         query.select(cb.count(o))
-                .where(cb.and(visible(cb, o), filter(cb, o, filterField, filterValue)));
+                .where(filter(cb, o, filterField, filterValue));
 
         return em.createQuery(query).getSingleResult();
     }

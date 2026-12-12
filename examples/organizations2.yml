@@ -1,0 +1,47 @@
+# Тестовые данные сгенерированы
+
+- name: Flint Instruments
+  fullName: Flint Instruments Limited
+  coordinates:
+    x: 184.25
+    y: 4922
+  officialAddress:
+    street: Lomonosova 14
+    town:
+      x: 39
+      y: 51.67
+      name: Voronezh
+  postalAddress:
+    street: Plekhanovskaya 8
+  annualTurnover: 1460000.0
+  employeesCount: 31
+  rating: 6
+  type: PRIVATE_LIMITED_COMPANY
+
+- name: Harbor Logistics
+  fullName: Harbor Logistics Company
+  coordinates:
+    x: 185.5
+    y: 4921
+  postalAddress:
+    street: Svetlanskaya 19
+    town:
+      x: 132
+      y: 43.12
+      name: Vladivostok
+  annualTurnover: 1890000.0
+  employeesCount: 47
+  rating: 7
+  type: COMMERCIAL
+
+- name: Rowan Assets
+  fullName: Rowan Assets Trust
+  coordinates:
+    x: 186.75
+    y: 4922
+  postalAddress:
+    street: Karla Marksa 32
+  annualTurnover: 3120000.0
+  employeesCount: 73
+  rating: 9
+  type: TRUST

@@ -33,17 +33,16 @@ function fillSelect(id, list, textFn, withEmpty) {
     select.value = old;
 }
 
-function deleteButton(kind, id) {
-    const entity = nestedKinds[kind].list().find(item => item.id === id);
+function deleteButton(kind, entity) {
     if (!canEdit(entity)) return '';
-    return '<button class="danger" onclick="deleteNested(\'' + kind + '\', ' + id + ')">Удалить</button>';
+    return '<button class="danger" onclick="deleteNested(\'' + kind + '\', ' + entity.id + ')">Удалить</button>';
 }
 
 async function loadCoordinates() {
     coordinatesList = (await api('GET', '/coordinates')).items;
     document.getElementById('coord-rows').innerHTML = coordinatesList.map(c =>
         '<tr><td>' + c.id + '</td><td>' + c.x + '</td><td>' + c.y + '</td><td>'
-        + deleteButton('coordinates', c.id) + '</td></tr>').join('');
+        + deleteButton('coordinates', c) + '</td></tr>').join('');
     fillSelect('f-coordinates', coordinatesList.filter(canEdit), coordText, false);
 }
 
@@ -51,7 +50,7 @@ async function loadAddresses() {
     addressList = (await api('GET', '/addresses')).items;
     document.getElementById('addr-rows').innerHTML = addressList.map(a =>
         '<tr><td>' + a.id + '</td><td>' + esc(a.street) + '</td><td>' + esc(locationText(a.town))
-        + '</td><td>' + deleteButton('addresses', a.id) + '</td></tr>').join('');
+        + '</td><td>' + deleteButton('addresses', a) + '</td></tr>').join('');
     fillSelect('f-official', addressList.filter(canEdit), addressText, true);
     fillSelect('f-postal', addressList.filter(canEdit), addressText, false);
 }
@@ -60,7 +59,7 @@ async function loadLocations() {
     locationList = (await api('GET', '/locations')).items;
     document.getElementById('loc-rows').innerHTML = locationList.map(l =>
         '<tr><td>' + l.id + '</td><td>' + l.x + '</td><td>' + l.y + '</td><td>' + esc(l.name)
-        + '</td><td>' + deleteButton('locations', l.id) + '</td></tr>').join('');
+        + '</td><td>' + deleteButton('locations', l) + '</td></tr>').join('');
     fillSelect('addr-town', locationList.filter(canEdit), locationText, true);
 }
 

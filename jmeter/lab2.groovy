@@ -83,6 +83,12 @@ try {
         long commonId = json.parseText(requireStatus(sendJson('POST', '/organizations',
                 organization(run + '_common', commonCoordinates, props.get('lab2.address.0') as long), token), 201).body).id
         props.put('lab2.common', commonId.toString())
+
+        String otherToken = props.get('lab2.token.1')
+        requireStatus(request('GET', '/organizations/' + commonId, null, otherToken), 200)
+        requireStatus(sendJson('PUT', '/organizations/' + commonId,
+                organization(run + '_foreign_update', commonCoordinates, props.get('lab2.address.0') as long),
+                otherToken), 403)
     } else if (phase == 'unique') {
         int thread = ctx.getThreadNum()
         props.get('lab2.race.barrier').await(15, TimeUnit.SECONDS)
@@ -107,7 +113,7 @@ try {
         } else {
             response = request('DELETE', '/organizations/' + props.get('lab2.common'),
                     null, props.get('lab2.token.1'))
-            requireStatus(response, 404)
+            requireStatus(response, 403)
         }
         props.put('lab2.foreign.' + thread, response.status.toString())
     } else if (phase == 'edit_delete') {
@@ -269,20 +275,20 @@ try {
             throw new AssertionError('Уникальность: ' + statuses)
 
         if (props.get('lab2.token.0') == props.get('lab2.token.1')
-                || props.get('lab2.foreign.0') != '200' || props.get('lab2.foreign.1') != '404')
+                || props.get('lab2.foreign.0') != '200' || props.get('lab2.foreign.1') != '403')
             throw new AssertionError('Два пользователя: ' + [props.get('lab2.foreign.0'), props.get('lab2.foreign.1')])
 
         if (props.get('lab2.edit.1') != '204' || !(props.get('lab2.edit.0') in ['200', '404']))
             throw new AssertionError('Обновление/удаление: ' + [props.get('lab2.edit.0'), props.get('lab2.edit.1')])
 
         requireStatus(request('GET', '/organizations/' + props.get('lab2.common'), null, token), 404)
-        def names = (0..1).collectMany { i ->
+        (0..1).each { i ->
             def page = json.parseText(requireStatus(request('GET', '/organizations?size=100&filterField=name&filterValue=' + run,
                     null, props.get('lab2.token.' + i)), 200).body)
-            page.items.collect { it.name }
+            def names = page.items.collect { it.name }.sort()
+            if (page.total != 3 || names != [run + '_import_a', run + '_import_b', run + '_unique'])
+                throw new AssertionError('Список организаций: ' + names)
         }
-        if (names.count(run + '_unique') != 1 || !names.containsAll([run + '_import_a', run + '_import_b'])
-                || names.any { it.startsWith(run + '_failed_') }) throw new AssertionError('Список организаций: ' + names)
 
         def successfulHistory = json.parseText(requireStatus(request('GET', '/imports', null, token), 200).body).items
 
@@ -292,7 +298,7 @@ try {
         if (successfulHistory.count { it.status == 'SUCCESS' && it.addedCount == 2 } != 1
                 || failedHistory.count { it.status == 'FAILED' && it.addedCount == null } != 1)
             throw new AssertionError('История импорта: ' + [successfulHistory, failedHistory])
-        SampleResult.setResponseMessage('create=201/409; owner/foreign=200/404; update=' + props.get('lab2.edit.0') +
+        SampleResult.setResponseMessage('create=201/409; owner/foreign=200/403; update=' + props.get('lab2.edit.0') +
                 '; delete=204; import=201/409; итог: 1 уникальная организация, 2 импортированы, 0 из ошибочного импорта')
     }
     SampleResult.setResponseCode('200')

@@ -102,6 +102,9 @@ public class OrganizationService {
         }
         checkUniqueness(organizations);
         repository.load(organizations);
+        notifier.broadcast("coordinates");
+        notifier.broadcast("addresses");
+        notifier.broadcast("locations");
         notifier.broadcast("organizations");
     }
 
@@ -127,9 +130,6 @@ public class OrganizationService {
             throw new InvalidDataException("пустое тело запроса");
         }
 
-        if (o.getId() != null) {
-            currentUser.requireWrite(o);
-        }
         List<String> errors = new ArrayList<>();
 
         o.setCoordinates(findCoordinates(r.coordinatesId(), errors));
@@ -168,6 +168,7 @@ public class OrganizationService {
         if (organization == null) {
             throw new NotFoundException("организация", id);
         }
+        currentUser.requireWrite(organization);
         return organization;
     }
 
