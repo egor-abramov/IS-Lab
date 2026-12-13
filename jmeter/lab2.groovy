@@ -166,6 +166,7 @@ try {
                 props.get('lab2.token.' + thread), 'application/yaml')
         if (thread == 0) {
             requireStatus(response, 201)
+            props.put('lab2.import.body', body)
         } else {
             requireStatus(response, 409)
         }
@@ -298,6 +299,15 @@ try {
         if (successfulHistory.count { it.status == 'SUCCESS' && it.addedCount == 2 } != 1
                 || failedHistory.count { it.status == 'FAILED' && it.addedCount == null } != 1)
             throw new AssertionError('История импорта: ' + [successfulHistory, failedHistory])
+        def success = successfulHistory.find { it.status == 'SUCCESS' }
+        def failure = failedHistory.find { it.status == 'FAILED' }
+        if (!success.downloadable || failure.downloadable)
+            throw new AssertionError('Доступность файлов импорта: ' + [success, failure])
+        def downloaded = requireStatus(request('GET', '/imports/' + success.id + '/file', null, token), 200)
+        if (downloaded.body != props.get('lab2.import.body'))
+            throw new AssertionError('Скачанный файл отличается от переданного')
+        requireStatus(request('GET', '/imports/' + success.id + '/file', null, props.get('lab2.token.1')), 404)
+        requireStatus(request('GET', '/imports/' + failure.id + '/file', null, props.get('lab2.token.1')), 404)
         SampleResult.setResponseMessage('create=201/409; owner/foreign=200/403; update=' + props.get('lab2.edit.0') +
                 '; delete=204; import=201/409; итог: 1 уникальная организация, 2 импортированы, 0 из ошибочного импорта')
     }

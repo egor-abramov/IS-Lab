@@ -1,4 +1,4 @@
-async function api(method, url, body, contentType = 'application/json') {
+async function api(method, url, body, contentType = 'application/json', responseType = 'json') {
     const options = {method: method, headers: {}};
     const token = sessionStorage.getItem('token');
     if (token) {
@@ -20,6 +20,9 @@ async function api(method, url, body, contentType = 'application/json') {
     }
     if (resp.status === 204) {
         return null;
+    }
+    if (resp.ok && responseType === 'blob') {
+        return resp.blob();
     }
     const text = await resp.text();
     let data = null;

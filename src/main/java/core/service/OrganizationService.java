@@ -89,7 +89,6 @@ public class OrganizationService {
     }
 
     public void load(List<Organization> organizations) {
-        repository.useSerializableIsolation();
         for (Organization o: organizations) {
             validator.check(o);
             o.setSource(OrganizationSource.FILE);

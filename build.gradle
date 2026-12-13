@@ -40,6 +40,7 @@ dependencies {
     compileOnly 'org.infinispan:infinispan-core:15.2.5.Final'
     compileOnly 'org.infinispan:infinispan-component-annotations:15.2.5.Final'
     implementation 'org.postgresql:postgresql:42.7.4'
+    implementation 'io.minio:minio:8.5.17'
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2'
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'

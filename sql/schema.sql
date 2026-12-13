@@ -50,6 +50,9 @@ create table if not exists import_operation (
         or (status <> 'SUCCESS' and added_count is null))
 );
 
+alter table import_operation add column if not exists object_key varchar(80);
+alter table import_operation add column if not exists started_at timestamptz not null default now();
+
 create index if not exists import_operation_user_id_idx on import_operation (user_id, id desc);
 
 alter table coordinates add column if not exists owner_id bigint references app_user (id);

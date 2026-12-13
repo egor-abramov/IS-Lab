@@ -4,8 +4,20 @@ async function loadImportHistory() {
     document.getElementById('import-rows').innerHTML = data.items.map(item =>
         '<tr><td>' + item.id + '</td><td>' + esc(statuses[item.status] || item.status)
         + '</td><td>' + esc(item.user) + '</td><td>'
-        + (item.status === 'SUCCESS' ? item.addedCount : '') + '</td></tr>'
+        + (item.status === 'SUCCESS' ? item.addedCount : '') + '</td><td>'
+        + (item.downloadable ? '<button onclick="reload(() => downloadImport(' + item.id
+            + '))">Скачать</button>' : '') + '</td></tr>'
     ).join('');
+}
+
+async function downloadImport(id) {
+    const file = await api('GET', '/imports/' + id + '/file', undefined, 'application/json', 'blob');
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'import-' + id + '.yaml';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 let importedPage = 0;
@@ -51,7 +63,7 @@ async function uploadOrganizations(event) {
     message.classList.remove('error');
     message.textContent = '';
     try {
-        await api('POST', '/organizations/list', await input.files[0].text(), 'application/yaml');
+        await api('POST', '/organizations/list', input.files[0], 'application/yaml');
         message.textContent = 'Файл загружен';
         input.value = '';
         importedPage = 0;

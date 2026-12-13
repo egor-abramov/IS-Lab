@@ -3,12 +3,15 @@ package core.handler;
 import core.dto.ImportOperationDto;
 import core.dto.ItemsDto;
 import core.service.ImportHistoryService;
+import core.service.ImportFileStorage;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 @Path("/imports")
 @RequestScoped
@@ -16,9 +19,20 @@ import jakarta.ws.rs.core.MediaType;
 public class ImportHistoryHandler {
     @Inject
     ImportHistoryService history;
+    @Inject
+    ImportFileStorage files;
 
     @GET
     public ItemsDto<ImportOperationDto> list() {
         return history.history();
+    }
+
+    @GET
+    @Path("/{id}/file")
+    @Produces("application/yaml")
+    public Response download(@PathParam("id") long id) {
+        return Response.ok(files.open(history.fileKey(id)))
+                .header("Content-Disposition", "attachment; filename=import-" + id + ".yaml")
+                .build();
     }
 }

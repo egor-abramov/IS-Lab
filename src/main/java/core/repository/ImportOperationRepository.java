@@ -6,11 +6,13 @@ import core.security.CurrentUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @ApplicationScoped
@@ -41,9 +43,21 @@ public class ImportOperationRepository {
         em.flush();
     }
 
-    public void finish(long id, ImportStatus status, Integer count) {
-        ImportOperation operation = find(id);
-        operation.setStatus(status);
-        operation.setAddedCount(count);
+    public ImportOperation lock(long id) {
+        return em.find(ImportOperation.class, id, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    public List<Long> pendingCleanup(OffsetDateTime cutoff) {
+        return em.createQuery("""
+                select o.id from ImportOperation o
+                where o.objectKey is not null and o.startedAt < :cutoff
+                    and o.status in (:failed, :inProgress)
+                order by o.id
+                """, Long.class)
+                .setParameter("failed", ImportStatus.FAILED)
+                .setParameter("inProgress", ImportStatus.IN_PROGRESS)
+                .setParameter("cutoff", cutoff)
+                .setMaxResults(10)
+                .getResultList();
     }
 }
