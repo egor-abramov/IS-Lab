@@ -5,7 +5,7 @@
              version="3.0">
     <persistence-unit name="lab1" transaction-type="JTA">
         <provider>org.eclipse.persistence.jpa.PersistenceProvider</provider>
-        <jta-data-source>java:jboss/datasources/lab1</jta-data-source>
+        <jta-data-source>java:global/jdbc/lab1Dbcp</jta-data-source>
         <class>core.model.AppUser</class>
         <class>core.model.ImportOperation</class>
         <class>core.model.Organization</class>
@@ -19,6 +19,7 @@
             <property name="eclipselink.ddl-generation" value="none"/>
             <property name="eclipselink.logging.level" value="INFO"/>
             <property name="eclipselink.cache.shared.default" value="false"/>
+            <property name="eclipselink.session.customizer" value="core.cache.InfinispanIdentityMap$Setup"/>
         </properties>
     </persistence-unit>
 </persistence>

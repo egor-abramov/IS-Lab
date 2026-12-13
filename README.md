@@ -26,6 +26,30 @@ cp config/example.properties config/local.properties
 При первом `up` Gradle создает администратора с логином `admin` и паролем
 `admin12345`, если не заданы другие значения в `config/local.properties`.
 
+## Пул соединений
+
+`up` устанавливает модуль DBCP2 в WildFly и запускает сервер с конфигурацией
+`standalone-lab1.xml`. EclipseLink получает соединения из пула по имени
+`java:global/jdbc/lab1Dbcp`. Пул использует менеджер транзакций WildFly.
+
+В пуле может быть до 10 соединений, из них до 5 простаивающих. Если пул занят,
+запрос ждёт соединение до 5 секунд. При выдаче соединение проверяется запросом
+`SELECT 1` с таймаутом 2 секунды. После изменения профиля БД или параметров
+пула перезапустите сервер через `stopServer` и `up`.
+
+## L2-кэш JPA
+
+EclipseLink хранит записи общего кэша сущности `Location` в локальном
+Infinispan из WildFly. Карта EclipseLink держит до 128 сильных ссылок на
+сущности. Остальные объекты могут быть собраны GC. У записей Infinispan
+нет автоматического TTL, чтобы ключ с блокировкой EclipseLink оставался
+в карте. За обновление и удаление записей отвечает EclipseLink.
+
+Для логирования запустите `./gradlew up -PcacheLog=true` и откройте
+список городов дважды. CDI-интерсептор пишет суммарные `hits` и `misses`
+в журнал WildFly. При обычном `up` логирование выключено. Запрос списка
+по-прежнему выполняет SQL, а строки сопоставляются с объектами в L2.
+
 ## Ограничения ЛР2 и JMeter
 
 У организаций должны быть уникальны `name`, непустое `fullName` и пара координат
@@ -50,10 +74,10 @@ cp config/example.properties config/local.properties
 ```
 ./gradlew createAdmin -Pprofile=helios
 ./gradlew seedDb -Pprofile=helios      # тестовые данные
-./gradlew war jdbcDriver -Pprofile=helios
+./gradlew deploy configureDbcp -Pprofile=helios
 ```
 
-Перед запуском положить `build/libs/lab1.war` и `build/libs/postgresql.jar` в `standalone/deployments` WildFly.
+Запустите указанный в `gradle.properties` WildFly с параметром `-c standalone-lab1.xml`.
 
 ## Пользователи и доступ
 
