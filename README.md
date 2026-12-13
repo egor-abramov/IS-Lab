@@ -197,31 +197,7 @@ drop function demo_wait_for_import_commit();
 в бизнес-логике и параллельный импорт. Полный текст варианта приведён
 в [задании](task.md#лабораторная-работа-3).
 
-### 2. UML-диаграммы классов и пакетов
-
-Диаграмма показывает классы, добавленные или задействованные в ЛР3.
-
-```mermaid
-classDiagram
-    OrganizationHandler --> OrganizationImportService
-    OrganizationImportService --> ImportTransaction
-    OrganizationImportService --> ImportHistoryService
-    ImportTransaction --> OrganizationService
-    ImportTransaction --> OrganizationRepository
-    ImportTransaction --> ImportOperationRepository
-    ImportTransaction --> ImportFileStorage
-    ImportHistoryHandler --> ImportHistoryService
-    ImportHistoryHandler --> ImportFileStorage
-    ImportRecovery --> ImportHistoryService
-    ImportHistoryService --> ImportOperationRepository
-    ImportHistoryService --> ImportFileStorage
-    ImportOperationRepository --> ImportOperation
-    LocationService ..> LogL2Cache
-    L2CacheLogInterceptor ..> LogL2Cache
-    L2CacheLogInterceptor --> InfinispanIdentityMap
-    InfinispanIdentityMap ..> Location
-    DbcpFactory ..> BasicManagedDataSource
-```
+### 2. Диаграмма пакетов
 
 На диаграмме пакетов показаны зависимости между слоями.
 
