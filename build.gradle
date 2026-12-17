@@ -32,7 +32,10 @@ configurations {
     jdbc {
         transitive = false
     }
+    jmeterLab3Classpath
 }
+
+def minioLibrary = 'io.minio:minio:8.5.17'
 
 dependencies {
     compileOnly 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
@@ -40,7 +43,7 @@ dependencies {
     compileOnly 'org.infinispan:infinispan-core:15.2.5.Final'
     compileOnly 'org.infinispan:infinispan-component-annotations:15.2.5.Final'
     implementation 'org.postgresql:postgresql:42.7.4'
-    implementation 'io.minio:minio:8.5.17'
+    implementation minioLibrary
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2'
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
@@ -64,6 +67,8 @@ dependencies {
         exclude group: 'org.apache.ant'
     }
     jdbc 'org.postgresql:postgresql:42.7.4'
+    jmeterLab3Classpath minioLibrary
+    jmeterLab3Classpath 'org.postgresql:postgresql:42.7.4'
     dbcpLibrary 'org.apache.commons:commons-dbcp2:2.14.0'
     dbcpMigration 'org.apache.tomcat:jakartaee-migration:1.0.10'
     dbcpImplementation 'org.apache.commons:commons-pool2:2.13.1'
@@ -353,6 +358,25 @@ def jmeterRace = registerJmeterPlan('jmeterUniquenessRace', 'uniqueness-race', [
 jmeterRace.configure {
     dependsOn 'jdbcDriver'
     mustRunAfter jmeterLab2
+}
+
+def prepareJmeterLab3 = tasks.register('prepareJmeterLab3', Sync) {
+    from configurations.jmeterLab3Classpath
+    into layout.buildDirectory.dir('jmeter/lab3/lib')
+}
+
+def jmeterLab3 = registerJmeterPlan('jmeterLab3', 'lab3', [
+        "-Jlab3.dbConfig=${profileConfig.absolutePath}",
+        "-Jlab3.lib=${layout.buildDirectory.dir('jmeter/lab3/lib').get().asFile.absolutePath}",
+        '-Jjmeter.save.saveservice.response_data.on_error=true'
+])
+jmeterLab3.configure {
+    dependsOn prepareJmeterLab3
+    doFirst {
+        if (loadDbConfig().getProperty('db.url') != 'jdbc:postgresql://127.0.0.1:15432/studs') {
+            throw new GradleException('jmeterLab3 requires the dedicated PostgreSQL from Compose on 127.0.0.1:15432')
+        }
+    }
 }
 
 tasks.register('jmeter') {

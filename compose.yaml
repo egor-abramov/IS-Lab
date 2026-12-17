@@ -1,4 +1,14 @@
 services:
+  postgres-lab3:
+    profiles: [lab3]
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: studs
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres-lab3-data:/var/lib/postgresql/data
   minio:
     image: ghcr.io/projekt-manager-org/minio@sha256:a1a8bd4ac40ad7881a245bab97323e18f971e4d4cba2c2007ec1bedd21cbaba2
     command: server /data --console-address ":9001"
@@ -12,3 +22,4 @@ services:
       - minio-data:/data
 volumes:
   minio-data:
+  postgres-lab3-data:
