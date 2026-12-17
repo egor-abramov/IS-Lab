@@ -1,5 +1,6 @@
 package core.service;
 
+import core.cache.LogL2Cache;
 import core.dto.AddressDto;
 import core.dto.AddressRequest;
 import core.dto.ItemsDto;
@@ -21,6 +22,7 @@ import java.util.List;
 
 @ApplicationScoped
 @Transactional
+@LogL2Cache
 public class AddressService {
     @Inject
     AddressRepository repository;

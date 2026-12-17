@@ -1,5 +1,6 @@
 package core.service;
 
+import core.cache.LogL2Cache;
 import core.dto.OrganizationDto;
 import core.dto.OrganizationPageDto;
 import core.dto.OrganizationRequest;
@@ -27,6 +28,7 @@ import java.util.Set;
 
 @ApplicationScoped
 @Transactional
+@LogL2Cache
 public class OrganizationService {
     private static final Set<String> FILTER_FIELDS = Set.of("name", "fullName", "type", "source");
     private static final Set<String> SORT_FIELDS = Set.of("id", "name", "creationDate", "annualTurnover",

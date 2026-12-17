@@ -1,5 +1,6 @@
 package core.service;
 
+import core.cache.LogL2Cache;
 import core.dto.ImportOperationDto;
 import core.dto.ItemsDto;
 import core.model.ImportOperation;
@@ -66,6 +67,7 @@ public class ImportHistoryService {
     }
 
     @Transactional
+    @LogL2Cache
     public String fileKey(long id) {
         ImportOperation operation = repository.find(id);
         if (operation == null || operation.getStatus() != ImportStatus.SUCCESS
@@ -81,6 +83,7 @@ public class ImportHistoryService {
     }
 
     @Transactional
+    @LogL2Cache
     public ItemsDto<ImportOperationDto> history() {
         return new ItemsDto<>(repository.history().stream().map(ImportOperationDto::from).toList());
     }

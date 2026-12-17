@@ -1,6 +1,5 @@
 package core.cache;
 
-import core.model.Location;
 import org.eclipse.persistence.config.CacheIsolationType;
 import org.eclipse.persistence.descriptors.ClassDescriptor;
 import org.eclipse.persistence.internal.identitymaps.CacheKey;
@@ -53,10 +52,12 @@ public class InfinispanIdentityMap extends HardCacheWeakIdentityMap {
     public static class Setup implements SessionCustomizer {
         @Override
         public void customize(Session session) {
-            var policy = session.getDescriptor(Location.class).getCachePolicy();
-            policy.setCacheIsolation(CacheIsolationType.SHARED);
-            policy.setIdentityMapClass(InfinispanIdentityMap.class);
-            policy.setIdentityMapSize(128);
+            for (ClassDescriptor descriptor : session.getDescriptors().values()) {
+                var policy = descriptor.getCachePolicy();
+                policy.setCacheIsolation(CacheIsolationType.SHARED);
+                policy.setIdentityMapClass(InfinispanIdentityMap.class);
+                policy.setIdentityMapSize(128);
+            }
 
             session.getEventManager().addListener(new SessionEventAdapter() {
                 @Override

@@ -5,6 +5,7 @@ import core.model.ImportStatus;
 import core.security.CurrentUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -14,6 +15,7 @@ import jakarta.persistence.criteria.Root;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class ImportOperationRepository {
@@ -44,7 +46,8 @@ public class ImportOperationRepository {
     }
 
     public ImportOperation lock(long id) {
-        return em.find(ImportOperation.class, id, LockModeType.PESSIMISTIC_WRITE);
+        return em.find(ImportOperation.class, id, LockModeType.PESSIMISTIC_WRITE,
+                Map.of("jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH));
     }
 
     public List<Long> pendingCleanup(OffsetDateTime cutoff) {
