@@ -14,8 +14,10 @@ import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @ApplicationScoped
 public class ImportOperationRepository {
@@ -40,9 +42,43 @@ public class ImportOperationRepository {
         return em.find(ImportOperation.class, id);
     }
 
-    public void create(ImportOperation operation) {
+    public void create(ImportOperation operation, byte[] body) {
         em.persist(operation);
         em.flush();
+        em.createNativeQuery("insert into import_input (import_id, body) values (?1, ?2)")
+                .setParameter(1, operation.getId())
+                .setParameter(2, body == null ? new byte[0] : body)
+                .executeUpdate();
+    }
+
+    public byte[] findInput(long id) {
+        List<?> rows = em.createNativeQuery("select body from import_input where import_id = ?1")
+                .setParameter(1, id)
+                .getResultList();
+        return rows.isEmpty() ? null : (byte[]) rows.get(0);
+    }
+
+    public Set<Long> failedInputIds() {
+        String sql = """
+                select o.id from import_operation o join import_input i on i.import_id = o.id
+                where o.status = 'FAILED'
+                """;
+        boolean admin = currentUser.isAdmin();
+        var query = em.createNativeQuery(admin ? sql : sql + " and o.user_id = ?1");
+        if (!admin) {
+            query.setParameter(1, currentUser.id());
+        }
+        Set<Long> ids = new HashSet<>();
+        for (Object id : query.getResultList()) {
+            ids.add(((Number) id).longValue());
+        }
+        return ids;
+    }
+
+    public void removeInput(long id) {
+        em.createNativeQuery("delete from import_input where import_id = ?1")
+                .setParameter(1, id)
+                .executeUpdate();
     }
 
     public ImportOperation lock(long id) {

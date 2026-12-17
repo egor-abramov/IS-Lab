@@ -1,23 +1,49 @@
 async function loadImportHistory() {
     const data = await api('GET', '/imports');
     const statuses = {IN_PROGRESS: 'Выполняется', SUCCESS: 'Успешно', FAILED: 'Ошибка'};
-    document.getElementById('import-rows').innerHTML = data.items.map(item =>
-        '<tr><td>' + item.id + '</td><td>' + esc(statuses[item.status] || item.status)
-        + '</td><td>' + esc(item.user) + '</td><td>'
-        + (item.status === 'SUCCESS' ? item.addedCount : '') + '</td><td>'
-        + (item.downloadable ? '<button onclick="reload(() => downloadImport(' + item.id
-            + '))">Скачать</button>' : '') + '</td></tr>'
-    ).join('');
+    document.getElementById('import-rows').innerHTML = data.items.map(item => {
+        let file = '';
+        if (item.fileAvailable ?? item.downloadable) {
+            file = '<button onclick="viewImportFile(' + item.id + ')">Просмотреть</button>';
+        } else if (item.status !== 'IN_PROGRESS') {
+            file = 'Файл не сохранён';
+        }
+        return '<tr><td>' + item.id + '</td><td>' + esc(statuses[item.status] || item.status)
+            + '</td><td>' + esc(item.user) + '</td><td>'
+            + (item.status === 'SUCCESS' ? item.addedCount : '') + '</td><td>' + file + '</td></tr>';
+    }).join('');
 }
 
-async function downloadImport(id) {
-    const file = await api('GET', '/imports/' + id + '/file', undefined, 'application/json', 'blob');
-    const url = URL.createObjectURL(file);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'import-' + id + '.yaml';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+let importPreviewRequest = 0;
+
+async function viewImportFile(id) {
+    const request = ++importPreviewRequest;
+    const dialog = document.getElementById('import-preview-dialog');
+    const status = document.getElementById('import-preview-status');
+    const content = document.getElementById('import-preview-content');
+    document.getElementById('import-preview-title').textContent = 'YAML импорта № ' + id;
+    content.textContent = '';
+    content.hidden = true;
+    status.textContent = 'Загрузка файла…';
+    status.classList.remove('error');
+    status.hidden = false;
+    dialog.showModal();
+
+    try {
+        const yaml = await api('GET', '/imports/' + id + '/file', undefined, 'application/json', 'text');
+        if (request !== importPreviewRequest || !dialog.open) return;
+        if (yaml === '') {
+            status.textContent = 'Файл пуст';
+            return;
+        }
+        content.textContent = yaml;
+        content.hidden = false;
+        status.hidden = true;
+    } catch (e) {
+        if (request !== importPreviewRequest || !dialog.open) return;
+        status.textContent = e.message;
+        status.classList.add('error');
+    }
 }
 
 let importedPage = 0;

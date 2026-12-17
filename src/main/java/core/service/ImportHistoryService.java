@@ -29,12 +29,12 @@ public class ImportHistoryService {
     CurrentUser currentUser;
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public long start() {
+    public long start(byte[] body) {
         ImportOperation operation = new ImportOperation();
         operation.setUser(currentUser.get());
         operation.setStatus(ImportStatus.IN_PROGRESS);
         operation.setObjectKey("imports/" + UUID.randomUUID() + ".yaml");
-        repository.create(operation);
+        repository.create(operation, body);
         return operation.getId();
     }
 
@@ -68,14 +68,21 @@ public class ImportHistoryService {
 
     @Transactional
     @LogL2Cache
-    public String fileKey(long id) {
+    public ImportFile file(long id) {
         ImportOperation operation = repository.find(id);
-        if (operation == null || operation.getStatus() != ImportStatus.SUCCESS
-                || operation.getObjectKey() == null
-                || (!currentUser.isAdmin() && !currentUser.id().equals(operation.getUser().getId()))) {
+        if (operation == null || (!currentUser.isAdmin() && !currentUser.id().equals(operation.getUser().getId()))) {
             throw new NotFoundException("файл импорта", id);
         }
-        return operation.getObjectKey();
+        if (operation.getStatus() == ImportStatus.SUCCESS && operation.getObjectKey() != null) {
+            return new ImportFile(operation.getObjectKey(), null);
+        }
+        if (operation.getStatus() == ImportStatus.FAILED) {
+            byte[] input = repository.findInput(id);
+            if (input != null) {
+                return new ImportFile(null, input);
+            }
+        }
+        throw new NotFoundException("файл импорта", id);
     }
 
     private OffsetDateTime cleanupCutoff() {
@@ -85,6 +92,12 @@ public class ImportHistoryService {
     @Transactional
     @LogL2Cache
     public ItemsDto<ImportOperationDto> history() {
-        return new ItemsDto<>(repository.history().stream().map(ImportOperationDto::from).toList());
+        var operations = repository.history();
+        var failedInputs = repository.failedInputIds();
+        return new ItemsDto<>(operations.stream()
+                .map(operation -> ImportOperationDto.from(operation, failedInputs.contains(operation.getId())))
+                .toList());
     }
+
+    public record ImportFile(String objectKey, byte[] input) {}
 }

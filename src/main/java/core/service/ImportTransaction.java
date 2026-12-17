@@ -36,5 +36,6 @@ public class ImportTransaction {
         }
         operation.setAddedCount(items.size());
         operation.setStatus(ImportStatus.SUCCESS);
+        imports.removeInput(id);
     }
 }

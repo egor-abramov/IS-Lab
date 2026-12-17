@@ -21,10 +21,10 @@ async function api(method, url, body, contentType = 'application/json', response
     if (resp.status === 204) {
         return null;
     }
-    if (resp.ok && responseType === 'blob') {
-        return resp.blob();
-    }
     const text = await resp.text();
+    if (resp.ok && responseType === 'text') {
+        return text;
+    }
     let data = null;
     try {
         data = JSON.parse(text);

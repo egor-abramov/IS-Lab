@@ -101,6 +101,7 @@ def loadDbConfig = {
 
 war {
     archiveFileName = 'lab1.war'
+    preserveFileTimestamps = true
     manifest {
         attributes 'Dependencies': 'org.infinispan'
     }

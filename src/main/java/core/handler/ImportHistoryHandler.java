@@ -13,6 +13,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.io.ByteArrayInputStream;
+
 @Path("/imports")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -30,9 +32,9 @@ public class ImportHistoryHandler {
     @GET
     @Path("/{id}/file")
     @Produces("application/yaml")
-    public Response download(@PathParam("id") long id) {
-        return Response.ok(files.open(history.fileKey(id)))
-                .header("Content-Disposition", "attachment; filename=import-" + id + ".yaml")
-                .build();
+    public Response viewFile(@PathParam("id") long id) {
+        var file = history.file(id);
+        var stream = file.objectKey() == null ? new ByteArrayInputStream(file.input()) : files.open(file.objectKey());
+        return Response.ok(stream).build();
     }
 }
