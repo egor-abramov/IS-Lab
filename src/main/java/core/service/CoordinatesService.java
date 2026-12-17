@@ -1,5 +1,6 @@
 package core.service;
 
+import core.cache.LogL2Cache;
 import core.dto.CoordinatesDto;
 import core.dto.CoordinatesRequest;
 import core.dto.ItemsDto;
@@ -18,6 +19,7 @@ import jakarta.transaction.Transactional;
 
 @ApplicationScoped
 @Transactional
+@LogL2Cache
 public class CoordinatesService {
     @Inject
     CoordinatesRepository repository;

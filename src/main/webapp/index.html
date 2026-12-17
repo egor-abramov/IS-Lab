@@ -181,7 +181,7 @@
         <h2>История импорта</h2>
         <button onclick="reload(loadImportHistory)">Обновить</button>
         <table>
-            <thead><tr><th>ID операции</th><th>Статус</th><th>Пользователь</th><th>Добавлено объектов</th></tr></thead>
+            <thead><tr><th>ID операции</th><th>Статус</th><th>Пользователь</th><th>Добавлено объектов</th><th>Файл</th></tr></thead>
             <tbody id="import-rows"></tbody>
         </table>
     </section>
@@ -234,6 +234,15 @@
         <button onclick="document.getElementById('view-dialog').close()">Закрыть</button>
         <button id="edit-viewed" class="primary" onclick="editViewed()">Изменить</button>
     </div>
+</dialog>
+
+<dialog id="import-preview-dialog" aria-labelledby="import-preview-title">
+    <h3 id="import-preview-title"></h3>
+    <p id="import-preview-status" role="status" hidden></p>
+    <pre id="import-preview-content" tabindex="0" hidden></pre>
+    <form method="dialog" class="actions">
+        <button>Закрыть</button>
+    </form>
 </dialog>
 
 <script src="js/api.js"></script>

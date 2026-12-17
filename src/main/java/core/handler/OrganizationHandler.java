@@ -3,19 +3,16 @@ package core.handler;
 import core.dto.OrganizationDto;
 import core.dto.OrganizationPageDto;
 import core.dto.OrganizationRequest;
-import core.model.Organization;
 import core.model.OrganizationSource;
 import core.service.OrganizationService;
 import core.service.OrganizationImportService;
 import core.service.SerializationRetry;
-import core.service.exception.InvalidDataException;
+import core.security.CurrentUser;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-
-import java.util.List;
 
 @Path("/organizations")
 @RequestScoped
@@ -28,6 +25,8 @@ public class OrganizationHandler {
     OrganizationImportService imports;
     @Inject
     SerializationRetry retry;
+    @Inject
+    CurrentUser currentUser;
 
     @GET
     public OrganizationPageDto list(@QueryParam("page") @DefaultValue("0") int page,
@@ -67,8 +66,11 @@ public class OrganizationHandler {
     @POST
     @Path("/list")
     @Consumes("application/yaml")
-    public Response load(String body) {
-        imports.load(body);
+    public Response load(byte[] body, @HeaderParam("X-Import-Demo-Fail") boolean failAfterUpload) {
+        if (failAfterUpload && (!Boolean.parseBoolean(System.getenv("LAB1_IMPORT_DEMO")) || !currentUser.isAdmin())) {
+            throw new ForbiddenException();
+        }
+        imports.load(body, failAfterUpload);
         return Response.status(Response.Status.CREATED).build();
     }
 
