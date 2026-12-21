@@ -18,7 +18,7 @@ public class ImportRecovery {
     public void retryCleanup() {
         try {
             for (Long id : transactions.pendingCleanup()) {
-                transactions.compensate(id, true);
+                transactions.compensate(id);
             }
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Import cleanup will retry", e);

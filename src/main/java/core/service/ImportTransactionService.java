@@ -62,21 +62,16 @@ public class ImportTransactionService {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public boolean compensate(long id, boolean scheduled) {
+    public boolean compensate(long id) {
         ImportOperation operation = repository.lock(id);
         if (operation == null || operation.getStatus() == ImportStatus.SUCCESS) {
             return operation != null;
-        }
-        if (scheduled && !operation.getStartedAt().isBefore(cleanupCutoff())) {
-            return false;
         }
         operation.setStatus(ImportStatus.FAILED);
         if (operation.getObjectKey() != null) {
             try {
                 files.remove(operation.getObjectKey());
-                if (scheduled) {
-                    operation.setObjectKey(null);
-                }
+                operation.setObjectKey(null);
             } catch (ServiceUnavailableException e) {
                 LOG.log(System.Logger.Level.WARNING, "Could not remove import file for operation " + id);
             }

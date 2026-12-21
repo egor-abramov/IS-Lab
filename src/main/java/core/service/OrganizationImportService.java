@@ -33,7 +33,7 @@ public class OrganizationImportService {
             });
         } catch (RuntimeException e) {
             try {
-                if (transactions.compensate(id, false)) {
+                if (transactions.compensate(id)) {
                     return;
                 }
             } catch (RuntimeException recoveryError) {

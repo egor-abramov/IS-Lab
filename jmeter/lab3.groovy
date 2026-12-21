@@ -119,6 +119,12 @@ try {
             throw error
         }
     }
+    def fileKeys = {
+        def exists = libraries.loadClass('io.minio.BucketExistsArgs').builder().bucket(bucket).build()
+        if (!minio.bucketExists(exists)) return [] as Set
+        def args = libraries.loadClass('io.minio.ListObjectsArgs').builder().bucket(bucket).recursive(true).build()
+        minio.listObjects(args).collect { it.get().objectName() } as Set
+    }
 
     String run = 'lab3_' + UUID.randomUUID().toString().replace('-', '').take(12)
     def login = { String username, String password ->
@@ -159,6 +165,7 @@ try {
 
     switch (Parameters) {
         case 'parallel':
+            def previousFiles = fileKeys()
             def users = [register('_a'), register('_b')]
             def workers = Executors.newFixedThreadPool(2)
             def ready = new CountDownLatch(2)
@@ -187,11 +194,13 @@ try {
             expect(request('GET', "/imports/${success.id}/file", users[loser].token), 404)
             verifyFailed(users[loser], failure, loser)
             expect(request('GET', "/imports/${failure.id}/file", users[winner].token), 404)
-            assert !hasFile(failure.key)
+            assert failure.key == null
+            assert (fileKeys() - previousFiles) == ([success.key] as Set)
             SampleResult.setResponseMessage('HTTP 201/409, одна организация и исходный YAML победителя')
             break
 
         case 'exception':
+            def previousFiles = fileKeys()
             String username = config.getProperty('admin.login', 'admin').trim()
             def user = [token: login(username, config.getProperty('admin.password', 'admin12345'))]
             long previousId = operation(username)?.id ?: 0L
@@ -200,7 +209,8 @@ try {
             assert failure?.id > previousId
             verifyFailed(user, failure, 0)
             assert organizationCount() == 0L
-            assert !hasFile(failure.key)
+            assert failure.key == null
+            assert (fileKeys() - previousFiles).isEmpty()
             SampleResult.setResponseMessage('HTTP 500, вставки откатились, объект MinIO удалён, YAML недоступен')
             break
 
