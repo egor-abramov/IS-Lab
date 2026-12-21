@@ -26,6 +26,8 @@ public class ImportTransactionService {
     private static final int LEASE_SECONDS = 60;
     private final String ownerId = UUID.randomUUID().toString();
 
+    public record StartResult(long id, boolean created, ImportStatus status) {}
+
     @Inject
     ImportOperationRepository repository;
     @Inject
@@ -38,15 +40,22 @@ public class ImportTransactionService {
     CurrentUser currentUser;
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public long start(String objectKey) {
-        ImportOperation operation = new ImportOperation();
-        operation.setUser(currentUser.get());
-        operation.setStatus(ImportStatus.IN_PROGRESS);
-        operation.setObjectKey(objectKey);
-        operation.setOwnerId(ownerId);
-        operation.setLockedUntil(repository.now().plusSeconds(LEASE_SECONDS));
-        repository.create(operation);
-        return operation.getId();
+    public StartResult start(String objectKey, String idempotencyKey) {
+        long userId = currentUser.id();
+        ImportOperation operation = repository.findByKey(userId, idempotencyKey);
+        boolean created = false;
+        if (operation == null) {
+            operation = new ImportOperation();
+            operation.setUser(currentUser.get());
+            operation.setStatus(ImportStatus.IN_PROGRESS);
+            operation.setObjectKey(objectKey);
+            operation.setOwnerId(ownerId);
+            operation.setLockedUntil(repository.now().plusSeconds(LEASE_SECONDS));
+            operation.setIdempotencyKey(idempotencyKey);
+            created = repository.createIfAbsent(operation);
+            operation = repository.findByKey(userId, idempotencyKey);
+        }
+        return new StartResult(operation.getId(), created, operation.getStatus());
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)

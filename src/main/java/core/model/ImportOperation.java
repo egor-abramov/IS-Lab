@@ -35,6 +35,9 @@ public class ImportOperation {
     @Column(name = "locked_until")
     private OffsetDateTime lockedUntil;
 
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
     @Column(name = "started_at", insertable = false, updatable = false, nullable = false)
     private OffsetDateTime startedAt;
 }

@@ -79,27 +79,54 @@ function nextImportedPage() {
     }
 }
 
+function newImportKey() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 async function uploadOrganizations(event) {
     event.preventDefault();
     const input = document.getElementById('import-file');
     const button = document.getElementById('import-submit');
     const message = document.getElementById('import-message');
     if (!input.files.length) return;
+    const file = input.files[0];
+    const storageKey = 'import:' + JSON.stringify([currentUser.id, file.name, file.size, file.lastModified]);
+    const key = localStorage.getItem(storageKey) || newImportKey();
+    localStorage.setItem(storageKey, key);
     button.disabled = true;
+    input.disabled = true;
     message.classList.remove('error');
     message.textContent = '';
     try {
-        await api('POST', '/organizations/list', input.files[0], 'application/yaml');
+        const result = await api('POST', '/organizations/list', file, 'application/yaml', 'json',
+            {'Idempotency-Key': key});
+        if (result?.status === 'IN_PROGRESS') {
+            message.textContent = 'Импорт ещё выполняется. Повторите отправку, чтобы проверить результат.';
+            await reload(loadImportHistory);
+            return;
+        }
+        localStorage.removeItem(storageKey);
         message.textContent = 'Файл загружен';
         input.value = '';
         importedPage = 0;
     } catch (e) {
         message.classList.add('error');
         message.textContent = e.errors ? e.errors.join('; ') : e.message;
+        if (e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) {
+            localStorage.removeItem(storageKey);
+        } else {
+            message.textContent += '. Повторите отправку того же файла, чтобы проверить результат.';
+        }
         await reload(loadImportHistory);
         return;
     } finally {
         button.disabled = false;
+        input.disabled = false;
     }
     await Promise.all([reload(loadOrganizations), reload(loadImportedOrganizations), reload(loadImportHistory),
         reload(loadCoordinates), reload(loadAddresses), reload(loadLocations)]);

@@ -3,7 +3,9 @@ package core.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import core.model.ImportStatus;
 import core.model.Organization;
+import core.service.exception.DataConflictException;
 import core.service.exception.InvalidDataException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -29,9 +31,18 @@ public class OrganizationImportService {
     SerializationRetry retry;
 
     @Transactional(Transactional.TxType.NOT_SUPPORTED)
-    public void load(byte[] body, boolean failAfterUpload) {
+    public ImportStatus load(byte[] body, boolean failAfterUpload, String idempotencyKey) {
+        String key = normalizeKey(idempotencyKey);
         String objectKey = "imports/" + UUID.randomUUID() + ".yaml";
-        long id = transactions.start(objectKey);
+        var start = transactions.start(objectKey, key);
+        if (!start.created()) {
+            if (start.status() == ImportStatus.FAILED) {
+                throw new DataConflictException("предыдущая попытка импорта завершилась ошибкой; начните новый импорт");
+            }
+            return start.status();
+        }
+
+        long id = start.id();
         try {
             parse(body);
             transactions.renew(id);
@@ -45,12 +56,24 @@ public class OrganizationImportService {
         } catch (RuntimeException e) {
             try {
                 if (transactions.compensate(id, objectKey)) {
-                    return;
+                    return ImportStatus.SUCCESS;
                 }
             } catch (RuntimeException recoveryError) {
                 e.addSuppressed(recoveryError);
             }
             throw e;
+        }
+        return ImportStatus.SUCCESS;
+    }
+
+    private String normalizeKey(String key) {
+        if (key == null) {
+            return UUID.randomUUID().toString();
+        }
+        try {
+            return UUID.fromString(key).toString();
+        } catch (IllegalArgumentException e) {
+            throw new InvalidDataException("Idempotency-Key должен быть UUID");
         }
     }
 

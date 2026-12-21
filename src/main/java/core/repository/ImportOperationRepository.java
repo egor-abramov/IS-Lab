@@ -43,9 +43,31 @@ public class ImportOperationRepository {
         return em.find(ImportOperation.class, id);
     }
 
-    public void create(ImportOperation operation) {
-        em.persist(operation);
-        em.flush();
+    public ImportOperation findByKey(long userId, String idempotencyKey) {
+        return em.createQuery("""
+                select o from ImportOperation o
+                where o.user.id = :userId and o.idempotencyKey = :key
+                """, ImportOperation.class)
+                .setParameter("userId", userId)
+                .setParameter("key", idempotencyKey)
+                .setHint("jakarta.persistence.cache.retrieveMode", CacheRetrieveMode.BYPASS)
+                .setHint("jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH)
+                .getResultList().stream().findFirst().orElse(null);
+    }
+
+    public boolean createIfAbsent(ImportOperation operation) {
+        return em.createNativeQuery("""
+                insert into import_operation (user_id, status, object_key, owner_id, locked_until,
+                                              idempotency_key)
+                values (?1, 'IN_PROGRESS', ?2, ?3, cast(?4 as timestamptz), ?5)
+                on conflict (user_id, idempotency_key) do nothing
+                """)
+                .setParameter(1, operation.getUser().getId())
+                .setParameter(2, operation.getObjectKey())
+                .setParameter(3, operation.getOwnerId())
+                .setParameter(4, operation.getLockedUntil().toString())
+                .setParameter(5, operation.getIdempotencyKey())
+                .executeUpdate() == 1;
     }
 
     public ImportOperation lock(long id) {

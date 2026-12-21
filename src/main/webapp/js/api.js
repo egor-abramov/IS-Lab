@@ -1,5 +1,5 @@
-async function api(method, url, body, contentType = 'application/json', responseType = 'json') {
-    const options = {method: method, headers: {}};
+async function api(method, url, body, contentType = 'application/json', responseType = 'json', headers = {}) {
+    const options = {method: method, headers: {...headers}};
     const token = sessionStorage.getItem('token');
     if (token) {
         options.headers.Authorization = 'Bearer ' + token;

@@ -54,6 +54,11 @@ alter table import_operation add column if not exists object_key varchar(80);
 alter table import_operation add column if not exists started_at timestamptz not null default now();
 alter table import_operation add column if not exists owner_id varchar(36);
 alter table import_operation add column if not exists locked_until timestamptz;
+alter table import_operation add column if not exists idempotency_key varchar(36);
+alter table import_operation drop column if exists request_hash;
+
+create unique index if not exists import_operation_idempotency_idx
+    on import_operation (user_id, idempotency_key);
 
 drop table if exists import_input;
 
