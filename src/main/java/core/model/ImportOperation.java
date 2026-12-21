@@ -29,6 +29,12 @@ public class ImportOperation {
     @Column(name = "object_key")
     private String objectKey;
 
+    @Column(name = "owner_id")
+    private String ownerId;
+
+    @Column(name = "locked_until")
+    private OffsetDateTime lockedUntil;
+
     @Column(name = "started_at", insertable = false, updatable = false, nullable = false)
     private OffsetDateTime startedAt;
 }

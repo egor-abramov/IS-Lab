@@ -13,16 +13,12 @@ public class ImportRecovery {
 
     @Inject
     ImportTransactionService transactions;
-    @Inject
-    OrganizationImportService imports;
 
     @Schedule(hour = "*", minute = "*", second = "*/20", persistent = false)
     public void retryCleanup() {
         try {
             for (Long id : transactions.pendingCleanup()) {
-                if (!imports.isActive(id)) {
-                    transactions.compensate(id);
-                }
+                transactions.recover(id);
             }
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Import cleanup will retry", e);

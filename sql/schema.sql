@@ -52,6 +52,8 @@ create table if not exists import_operation (
 
 alter table import_operation add column if not exists object_key varchar(80);
 alter table import_operation add column if not exists started_at timestamptz not null default now();
+alter table import_operation add column if not exists owner_id varchar(36);
+alter table import_operation add column if not exists locked_until timestamptz;
 
 drop table if exists import_input;
 

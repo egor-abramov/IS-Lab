@@ -15,12 +15,16 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ServiceUnavailableException;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
 @ApplicationScoped
 public class ImportTransactionService {
     private static final System.Logger LOG = System.getLogger(ImportTransactionService.class.getName());
+
+    private static final int LEASE_SECONDS = 60;
+    private final String ownerId = UUID.randomUUID().toString();
 
     @Inject
     ImportOperationRepository repository;
@@ -39,17 +43,24 @@ public class ImportTransactionService {
         operation.setUser(currentUser.get());
         operation.setStatus(ImportStatus.IN_PROGRESS);
         operation.setObjectKey("imports/" + UUID.randomUUID() + ".yaml");
+        operation.setOwnerId(ownerId);
+        operation.setLockedUntil(repository.now().plusSeconds(LEASE_SECONDS));
         repository.create(operation);
         return operation.getId();
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void renew(long id) {
+        ImportOperation operation = repository.lock(id);
+        requireOwner(operation, id);
+        operation.setLockedUntil(repository.now().plusSeconds(LEASE_SECONDS));
     }
 
     @Transactional
     public void execute(long id, List<Organization> items, byte[] body, boolean failAfterUpload) {
         organizationRepository.useSerializableIsolation();
         var operation = repository.lock(id);
-        if (operation == null || operation.getStatus() != ImportStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Import is not in progress: " + id);
-        }
+        requireLease(operation, id, repository.now());
 
         organizations.load(items);
         files.upload(operation.getObjectKey(), body);
@@ -58,6 +69,8 @@ public class ImportTransactionService {
         }
         operation.setAddedCount(items.size());
         operation.setStatus(ImportStatus.SUCCESS);
+        operation.setOwnerId(null);
+        operation.setLockedUntil(null);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -66,16 +79,53 @@ public class ImportTransactionService {
         if (operation == null || operation.getStatus() == ImportStatus.SUCCESS) {
             return operation != null;
         }
+        if (operation.getStatus() == ImportStatus.IN_PROGRESS && !ownerId.equals(operation.getOwnerId())) {
+            return false;
+        }
+        cleanup(operation);
+        return false;
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void recover(long id) {
+        ImportOperation operation = repository.lock(id);
+        if (operation == null || operation.getStatus() == ImportStatus.SUCCESS) {
+            return;
+        }
+        if (operation.getStatus() == ImportStatus.IN_PROGRESS
+                && operation.getLockedUntil() != null
+                && operation.getLockedUntil().isAfter(repository.now())) {
+            return;
+        }
+        cleanup(operation);
+    }
+
+    private void requireLease(ImportOperation operation, long id, OffsetDateTime now) {
+        requireOwner(operation, id);
+        if (operation.getLockedUntil() == null || !operation.getLockedUntil().isAfter(now)) {
+            throw new IllegalStateException("Import lease lost: " + id);
+        }
+    }
+
+    private void requireOwner(ImportOperation operation, long id) {
+        if (operation == null || operation.getStatus() != ImportStatus.IN_PROGRESS
+                || !ownerId.equals(operation.getOwnerId())) {
+            throw new IllegalStateException("Import lease lost: " + id);
+        }
+    }
+
+    private void cleanup(ImportOperation operation) {
         operation.setStatus(ImportStatus.FAILED);
+        operation.setOwnerId(null);
+        operation.setLockedUntil(null);
         if (operation.getObjectKey() != null) {
             try {
                 files.remove(operation.getObjectKey());
                 operation.setObjectKey(null);
             } catch (ServiceUnavailableException e) {
-                LOG.log(System.Logger.Level.WARNING, "Could not remove import file for operation " + id);
+                LOG.log(System.Logger.Level.WARNING, "Could not remove import file for operation " + operation.getId());
             }
         }
-        return false;
     }
 
     @Transactional
