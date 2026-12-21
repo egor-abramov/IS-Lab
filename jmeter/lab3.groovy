@@ -149,8 +149,9 @@ try {
     def verifyFailed = { user, result, int index ->
         assert result?.status == 'FAILED' && result.count == null : result
         def history = new JsonSlurper().parseText(expect(request('GET', '/imports', user.token), 200)).items
-        assert history.find { it.id == result.id }?.fileAvailable
-        assert expect(request('GET', "/imports/${result.id}/file", user.token), 200) == yaml(index)
+        def entry = history.find { it.id == result.id }
+        assert entry?.fileAvailable == false && entry?.downloadable == false
+        expect(request('GET', "/imports/${result.id}/file", user.token), 404)
         assert query('select count(*) from coordinates where x = 421 and y = ?', y + index) == [[0L]]
         assert query('select count(*) from address where street = ?', "${run}_${index}".toString()) == [[0L]]
     }
@@ -182,7 +183,6 @@ try {
             assert organizationCount() == 1L
             assert success?.status == 'SUCCESS' && success.count == 1 : success
             assert hasFile(success.key)
-            assert query('select count(*) from import_input where import_id = ?', success.id) == [[0L]]
             assert expect(request('GET', "/imports/${success.id}/file", users[winner].token), 200) == yaml(winner)
             expect(request('GET', "/imports/${success.id}/file", users[loser].token), 404)
             verifyFailed(users[loser], failure, loser)
@@ -201,7 +201,7 @@ try {
             verifyFailed(user, failure, 0)
             assert organizationCount() == 0L
             assert !hasFile(failure.key)
-            SampleResult.setResponseMessage('HTTP 500, вставки откатились, объект MinIO удалён, YAML доступен')
+            SampleResult.setResponseMessage('HTTP 500, вставки откатились, объект MinIO удалён, YAML недоступен')
             break
 
         case 'minio':
@@ -220,7 +220,7 @@ try {
                 waitUntil(30, 'запуск MinIO', storageReady)
             }
             assert !hasFile(failure.key)
-            SampleResult.setResponseMessage('HTTP 503, вставки откатились, YAML доступен из PostgreSQL')
+            SampleResult.setResponseMessage('HTTP 503, вставки откатились, YAML недоступен')
             break
 
         case 'postgres':
@@ -267,7 +267,7 @@ try {
             }
             verifyFailed(user, operation(user.name), 0)
             assert organizationCount() == 0L
-            SampleResult.setResponseMessage('HTTP 500, после запуска БД объект MinIO удалён, YAML доступен')
+            SampleResult.setResponseMessage('HTTP 500, после запуска БД объект MinIO удалён, YAML недоступен')
             break
 
         default:

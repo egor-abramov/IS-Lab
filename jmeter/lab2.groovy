@@ -169,7 +169,6 @@ try {
             props.put('lab2.import.body', body)
         } else {
             requireStatus(response, 409)
-            props.put('lab2.import.failedBody', body)
         }
         props.put('lab2.import.' + thread, response.status.toString())
     } else if (phase == 'race') {
@@ -302,12 +301,12 @@ try {
             throw new AssertionError('История импорта: ' + [successfulHistory, failedHistory])
         def success = successfulHistory.find { it.status == 'SUCCESS' }
         def failure = failedHistory.find { it.status == 'FAILED' }
-        if (!success.fileAvailable || !failure.fileAvailable || !success.downloadable || !failure.downloadable)
+        if (!success.fileAvailable || failure.fileAvailable != false || !success.downloadable || failure.downloadable != false)
             throw new AssertionError('Доступность файлов импорта: ' + [success, failure])
         String otherToken = props.get('lab2.token.1')
         def successFile = requireStatus(request('GET', '/imports/' + success.id + '/file', null, token), 200)
-        def failedFile = requireStatus(request('GET', '/imports/' + failure.id + '/file', null, otherToken), 200)
-        if (successFile.body != props.get('lab2.import.body') || failedFile.body != props.get('lab2.import.failedBody'))
+        requireStatus(request('GET', '/imports/' + failure.id + '/file', null, otherToken), 404)
+        if (successFile.body != props.get('lab2.import.body'))
             throw new AssertionError('Файл в истории отличается от исходного')
         requireStatus(request('GET', '/imports/' + success.id + '/file', null, otherToken), 404)
         requireStatus(request('GET', '/imports/' + failure.id + '/file', null, token), 404)

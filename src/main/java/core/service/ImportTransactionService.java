@@ -35,12 +35,12 @@ public class ImportTransactionService {
     CurrentUser currentUser;
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public long start(byte[] body) {
+    public long start() {
         ImportOperation operation = new ImportOperation();
         operation.setUser(currentUser.get());
         operation.setStatus(ImportStatus.IN_PROGRESS);
         operation.setObjectKey("imports/" + UUID.randomUUID() + ".yaml");
-        repository.create(operation, body);
+        repository.create(operation);
         return operation.getId();
     }
 
@@ -59,7 +59,6 @@ public class ImportTransactionService {
         }
         operation.setAddedCount(items.size());
         operation.setStatus(ImportStatus.SUCCESS);
-        repository.removeInput(id);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -92,19 +91,13 @@ public class ImportTransactionService {
 
     @Transactional
     @LogL2Cache
-    public ImportFile file(long id) {
+    public String fileKey(long id) {
         ImportOperation operation = repository.find(id);
         if (operation == null || (!currentUser.isAdmin() && !currentUser.id().equals(operation.getUser().getId()))) {
             throw new NotFoundException("файл импорта", id);
         }
         if (operation.getStatus() == ImportStatus.SUCCESS && operation.getObjectKey() != null) {
-            return new ImportFile(operation.getObjectKey(), null);
-        }
-        if (operation.getStatus() == ImportStatus.FAILED) {
-            byte[] input = repository.findInput(id);
-            if (input != null) {
-                return new ImportFile(null, input);
-            }
+            return operation.getObjectKey();
         }
         throw new NotFoundException("файл импорта", id);
     }
@@ -117,11 +110,8 @@ public class ImportTransactionService {
     @LogL2Cache
     public ItemsDto<ImportOperationDto> history() {
         var operations = repository.history();
-        var failedInputs = repository.failedInputIds();
         return new ItemsDto<>(operations.stream()
-                .map(operation -> ImportOperationDto.from(operation, failedInputs.contains(operation.getId())))
+                .map(ImportOperationDto::from)
                 .toList());
     }
-
-    public record ImportFile(String objectKey, byte[] input) {}
 }

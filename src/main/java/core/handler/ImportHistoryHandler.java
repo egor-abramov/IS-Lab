@@ -13,8 +13,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import java.io.ByteArrayInputStream;
-
 @Path("/imports")
 @RequestScoped
 @Produces(MediaType.APPLICATION_JSON)
@@ -33,8 +31,6 @@ public class ImportHistoryHandler {
     @Path("/{id}/file")
     @Produces("application/yaml")
     public Response viewFile(@PathParam("id") long id) {
-        var file = transactions.file(id);
-        var stream = file.objectKey() == null ? new ByteArrayInputStream(file.input()) : files.open(file.objectKey());
-        return Response.ok(stream).build();
+        return Response.ok(files.open(transactions.fileKey(id))).build();
     }
 }

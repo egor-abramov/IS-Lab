@@ -53,10 +53,7 @@ create table if not exists import_operation (
 alter table import_operation add column if not exists object_key varchar(80);
 alter table import_operation add column if not exists started_at timestamptz not null default now();
 
-create table if not exists import_input (
-    import_id bigint primary key references import_operation (id) on delete cascade,
-    body bytea not null
-);
+drop table if exists import_input;
 
 create index if not exists import_operation_user_id_idx on import_operation (user_id, id desc);
 

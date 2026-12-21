@@ -8,12 +8,8 @@ public record ImportOperationDto(Long id, ImportStatus status, String user, Inte
         return fileAvailable;
     }
 
-    public static ImportOperationDto from(ImportOperation operation, boolean failedInputAvailable) {
-        boolean fileAvailable = switch (operation.getStatus()) {
-            case SUCCESS -> operation.getObjectKey() != null;
-            case FAILED -> failedInputAvailable;
-            case IN_PROGRESS -> false;
-        };
+    public static ImportOperationDto from(ImportOperation operation) {
+        boolean fileAvailable = operation.getStatus() == ImportStatus.SUCCESS && operation.getObjectKey() != null;
         return new ImportOperationDto(operation.getId(), operation.getStatus(),
                 operation.getUser().getLogin(), operation.getAddedCount(), fileAvailable);
     }

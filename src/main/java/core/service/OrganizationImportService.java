@@ -25,7 +25,7 @@ public class OrganizationImportService {
     SerializationRetry retry;
 
     public void load(byte[] body, boolean failAfterUpload) {
-        long id = transactions.start(body);
+        long id = transactions.start();
         try {
             retry.run(() -> {
                 transactions.execute(id, parse(body), body, failAfterUpload);
