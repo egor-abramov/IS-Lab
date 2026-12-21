@@ -20,22 +20,20 @@ public class OrganizationImportService {
             .build();
 
     @Inject
-    ImportTransaction transaction;
-    @Inject
-    ImportHistoryService history;
+    ImportTransactionService transactions;
     @Inject
     SerializationRetry retry;
 
     public void load(byte[] body, boolean failAfterUpload) {
-        long id = history.start(body);
+        long id = transactions.start(body);
         try {
             retry.run(() -> {
-                transaction.run(id, parse(body), body, failAfterUpload);
+                transactions.execute(id, parse(body), body, failAfterUpload);
                 return null;
             });
         } catch (RuntimeException e) {
             try {
-                if (history.resolveFailure(id, false)) {
+                if (transactions.compensate(id, false)) {
                     return;
                 }
             } catch (RuntimeException recoveryError) {

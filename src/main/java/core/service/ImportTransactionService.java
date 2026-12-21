@@ -5,7 +5,9 @@ import core.dto.ImportOperationDto;
 import core.dto.ItemsDto;
 import core.model.ImportOperation;
 import core.model.ImportStatus;
+import core.model.Organization;
 import core.repository.ImportOperationRepository;
+import core.repository.OrganizationRepository;
 import core.security.CurrentUser;
 import core.service.exception.NotFoundException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,11 +20,15 @@ import java.util.List;
 import java.util.UUID;
 
 @ApplicationScoped
-public class ImportHistoryService {
-    private static final System.Logger LOG = System.getLogger(ImportHistoryService.class.getName());
+public class ImportTransactionService {
+    private static final System.Logger LOG = System.getLogger(ImportTransactionService.class.getName());
 
     @Inject
     ImportOperationRepository repository;
+    @Inject
+    OrganizationRepository organizationRepository;
+    @Inject
+    OrganizationService organizations;
     @Inject
     ImportFileStorage files;
     @Inject
@@ -38,8 +44,26 @@ public class ImportHistoryService {
         return operation.getId();
     }
 
+    @Transactional
+    public void execute(long id, List<Organization> items, byte[] body, boolean failAfterUpload) {
+        organizationRepository.useSerializableIsolation();
+        var operation = repository.lock(id);
+        if (operation == null || operation.getStatus() != ImportStatus.IN_PROGRESS) {
+            throw new IllegalStateException("Import is not in progress: " + id);
+        }
+
+        organizations.load(items);
+        files.upload(operation.getObjectKey(), body);
+        if (failAfterUpload) {
+            throw new IllegalStateException("Demo: failure after MinIO upload");
+        }
+        operation.setAddedCount(items.size());
+        operation.setStatus(ImportStatus.SUCCESS);
+        repository.removeInput(id);
+    }
+
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public boolean resolveFailure(long id, boolean scheduled) {
+    public boolean compensate(long id, boolean scheduled) {
         ImportOperation operation = repository.lock(id);
         if (operation == null || operation.getStatus() == ImportStatus.SUCCESS) {
             return operation != null;
