@@ -34,7 +34,12 @@ EclipseLink хранит общий L2-кэш для `Organization`, `Coordinate
 
 ```sh
 docker compose -p lab3-jmeter --profile lab3 up -d minio postgres-lab3
-LAB1_IMPORT_DEMO=true ./gradlew up -Pprofile=lab3
+./gradlew up -Pprofile=lab3
+```
+
+**Логгирование**
+```shell
+./gradlew up -Pprofile=lab3 -PcacheLog=true
 ```
 
 Выполните `./gradlew jmeterLab3 jmeter -Pprofile=lab3`. `jmeterLab3` запускает новый план, а `jmeter` запускает оба плана ЛР2. Результаты сохраняются в `build/jmeter/`. 
