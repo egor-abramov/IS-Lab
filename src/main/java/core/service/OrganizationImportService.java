@@ -7,9 +7,11 @@ import core.model.Organization;
 import core.service.exception.InvalidDataException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 
 @ApplicationScoped
 public class OrganizationImportService {
@@ -22,19 +24,27 @@ public class OrganizationImportService {
     @Inject
     ImportTransactionService transactions;
     @Inject
+    ImportFileStorage files;
+    @Inject
     SerializationRetry retry;
 
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public void load(byte[] body, boolean failAfterUpload) {
-        long id = transactions.start();
+        String objectKey = "imports/" + UUID.randomUUID() + ".yaml";
+        long id = transactions.start(objectKey);
         try {
+            parse(body);
+            transactions.renew(id);
+            files.upload(objectKey, body);
+
             retry.run(() -> {
                 transactions.renew(id);
-                transactions.execute(id, parse(body), body, failAfterUpload);
+                transactions.execute(id, parse(body), failAfterUpload);
                 return null;
             });
         } catch (RuntimeException e) {
             try {
-                if (transactions.compensate(id)) {
+                if (transactions.compensate(id, objectKey)) {
                     return;
                 }
             } catch (RuntimeException recoveryError) {

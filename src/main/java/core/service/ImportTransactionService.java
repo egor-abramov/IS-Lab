@@ -38,11 +38,11 @@ public class ImportTransactionService {
     CurrentUser currentUser;
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public long start() {
+    public long start(String objectKey) {
         ImportOperation operation = new ImportOperation();
         operation.setUser(currentUser.get());
         operation.setStatus(ImportStatus.IN_PROGRESS);
-        operation.setObjectKey("imports/" + UUID.randomUUID() + ".yaml");
+        operation.setObjectKey(objectKey);
         operation.setOwnerId(ownerId);
         operation.setLockedUntil(repository.now().plusSeconds(LEASE_SECONDS));
         repository.create(operation);
@@ -57,15 +57,14 @@ public class ImportTransactionService {
     }
 
     @Transactional
-    public void execute(long id, List<Organization> items, byte[] body, boolean failAfterUpload) {
+    public void execute(long id, List<Organization> items, boolean failAfterUpload) {
         organizationRepository.useSerializableIsolation();
         var operation = repository.lock(id);
         requireLease(operation, id, repository.now());
 
         organizations.load(items);
-        files.upload(operation.getObjectKey(), body);
         if (failAfterUpload) {
-            throw new IllegalStateException("Demo: failure after MinIO upload");
+            throw new IllegalStateException("failure after MinIO upload");
         }
         operation.setAddedCount(items.size());
         operation.setStatus(ImportStatus.SUCCESS);
@@ -74,13 +73,16 @@ public class ImportTransactionService {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public boolean compensate(long id) {
+    public boolean compensate(long id, String objectKey) {
         ImportOperation operation = repository.lock(id);
         if (operation == null || operation.getStatus() == ImportStatus.SUCCESS) {
             return operation != null;
         }
         if (operation.getStatus() == ImportStatus.IN_PROGRESS && !ownerId.equals(operation.getOwnerId())) {
             return false;
+        }
+        if (operation.getObjectKey() == null) {
+            operation.setObjectKey(objectKey);
         }
         cleanup(operation);
         return false;

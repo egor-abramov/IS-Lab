@@ -90,6 +90,7 @@ public class OrganizationService {
         notifier.broadcast("organizations");
     }
 
+    @Transactional
     public void load(List<Organization> organizations) {
         for (Organization o: organizations) {
             validator.check(o);

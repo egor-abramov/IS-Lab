@@ -9,6 +9,7 @@ import io.minio.RemoveObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ServiceUnavailableException;
 import okhttp3.OkHttpClient;
 
@@ -30,6 +31,7 @@ public class ImportFileStorage {
             .build();
     private boolean bucketReady;
 
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public void upload(String key, byte[] body) {
         try {
             ensureBucket();
