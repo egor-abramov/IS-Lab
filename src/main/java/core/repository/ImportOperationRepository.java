@@ -13,7 +13,6 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -50,16 +49,15 @@ public class ImportOperationRepository {
                 Map.of("jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH));
     }
 
-    public List<Long> pendingCleanup(OffsetDateTime cutoff) {
+    public List<Long> pendingCleanup() {
         return em.createQuery("""
                 select o.id from ImportOperation o
-                where o.objectKey is not null and o.startedAt < :cutoff
-                    and o.status in (:failed, :inProgress)
+                where o.status = :inProgress
+                    or (o.status = :failed and o.objectKey is not null)
                 order by o.id
                 """, Long.class)
                 .setParameter("failed", ImportStatus.FAILED)
                 .setParameter("inProgress", ImportStatus.IN_PROGRESS)
-                .setParameter("cutoff", cutoff)
                 .setMaxResults(10)
                 .getResultList();
     }

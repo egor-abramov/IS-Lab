@@ -15,7 +15,6 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ServiceUnavailableException;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -81,7 +80,7 @@ public class ImportTransactionService {
 
     @Transactional
     public List<Long> pendingCleanup() {
-        return repository.pendingCleanup(cleanupCutoff());
+        return repository.pendingCleanup();
     }
 
     @Transactional
@@ -95,10 +94,6 @@ public class ImportTransactionService {
             return operation.getObjectKey();
         }
         throw new NotFoundException("файл импорта", id);
-    }
-
-    private OffsetDateTime cleanupCutoff() {
-        return OffsetDateTime.now().minusMinutes(1);
     }
 
     @Transactional

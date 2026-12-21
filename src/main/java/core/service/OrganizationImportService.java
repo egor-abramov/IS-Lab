@@ -9,7 +9,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @ApplicationScoped
 public class OrganizationImportService {
@@ -18,6 +21,7 @@ public class OrganizationImportService {
             .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .build();
+    private final Set<Long> activeImports = Collections.synchronizedSet(new HashSet<>());
 
     @Inject
     ImportTransactionService transactions;
@@ -25,7 +29,11 @@ public class OrganizationImportService {
     SerializationRetry retry;
 
     public void load(byte[] body, boolean failAfterUpload) {
-        long id = transactions.start();
+        long id;
+        synchronized (activeImports) {
+            id = transactions.start();
+            activeImports.add(id);
+        }
         try {
             retry.run(() -> {
                 transactions.execute(id, parse(body), body, failAfterUpload);
@@ -40,7 +48,13 @@ public class OrganizationImportService {
                 e.addSuppressed(recoveryError);
             }
             throw e;
+        } finally {
+            activeImports.remove(id);
         }
+    }
+
+    public boolean isActive(long id) {
+        return activeImports.contains(id);
     }
 
     private List<Organization> parse(byte[] body) {
