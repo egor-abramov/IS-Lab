@@ -1,5 +1,6 @@
 package core.service;
 
+import core.cache.LogL2Cache;
 import core.dto.ItemsDto;
 import core.dto.LocationDto;
 import core.dto.LocationRequest;
@@ -16,6 +17,7 @@ import jakarta.transaction.Transactional;
 
 @ApplicationScoped
 @Transactional
+@LogL2Cache
 public class LocationService {
     @Inject
     LocationRepository repository;

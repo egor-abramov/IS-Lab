@@ -4,6 +4,8 @@ import core.model.Organization;
 import core.model.OrganizationSource;
 import core.model.OrganizationType;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.CacheRetrieveMode;
+import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -13,6 +15,7 @@ import jakarta.persistence.criteria.Root;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class OrganizationRepository extends BaseRepository {
@@ -22,11 +25,15 @@ public class OrganizationRepository extends BaseRepository {
     }
 
     public Organization findByIdForUpdate(long id) {
-        return em.find(Organization.class, id, LockModeType.PESSIMISTIC_WRITE);
+        return em.find(Organization.class, id, LockModeType.PESSIMISTIC_WRITE,
+                Map.of("jakarta.persistence.cache.storeMode", CacheStoreMode.REFRESH));
     }
 
     public List<Organization> findAllForUniqueness() {
-        return em.createQuery("select o from Organization o", Organization.class).getResultList();
+        return em.createQuery("select o from Organization o join fetch o.coordinates", Organization.class)
+                .setHint("jakarta.persistence.cache.retrieveMode", CacheRetrieveMode.BYPASS)
+                .setHint("jakarta.persistence.cache.storeMode", CacheStoreMode.BYPASS)
+                .getResultList();
     }
 
     public boolean coordinatesReplacementConflicts(long oldId, long replacementId) {

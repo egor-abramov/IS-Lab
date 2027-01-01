@@ -1,5 +1,4 @@
 import groovy.xml.XmlParser
-import groovy.xml.XmlUtil
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import java.security.SecureRandom
@@ -23,16 +22,28 @@ repositories {
     mavenCentral()
 }
 
+sourceSets {
+    dbcp
+}
+
 configurations {
+    dbcpLibrary { transitive = false }
+    dbcpMigration
     jdbc {
         transitive = false
     }
+    jmeterLab3Classpath
 }
+
+def minioLibrary = 'io.minio:minio:8.5.17'
 
 dependencies {
     compileOnly 'jakarta.platform:jakarta.jakartaee-api:10.0.0'
     compileOnly 'org.projectlombok:lombok:1.18.48'
+    compileOnly 'org.infinispan:infinispan-core:15.2.5.Final'
+    compileOnly 'org.infinispan:infinispan-component-annotations:15.2.5.Final'
     implementation 'org.postgresql:postgresql:42.7.4'
+    implementation minioLibrary
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.2'
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
@@ -56,6 +67,14 @@ dependencies {
         exclude group: 'org.apache.ant'
     }
     jdbc 'org.postgresql:postgresql:42.7.4'
+    jmeterLab3Classpath minioLibrary
+    jmeterLab3Classpath 'org.postgresql:postgresql:42.7.4'
+    dbcpLibrary 'org.apache.commons:commons-dbcp2:2.14.0'
+    dbcpMigration 'org.apache.tomcat:jakartaee-migration:1.0.10'
+    dbcpImplementation 'org.apache.commons:commons-pool2:2.13.1'
+    dbcpImplementation 'commons-logging:commons-logging:1.3.5'
+    dbcpImplementation 'org.postgresql:postgresql:42.7.4'
+    dbcpCompileOnly 'jakarta.transaction:jakarta.transaction-api:2.0.1'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -82,20 +101,9 @@ def loadDbConfig = {
 
 war {
     archiveFileName = 'lab1.war'
-    def db = loadDbConfig()
-    inputs.properties(db)
-    from('config/lab1-ds.xml') {
-        into 'WEB-INF'
-        expand(
-                url: XmlUtil.escapeXml(db.getProperty('db.url', '')),
-                user: XmlUtil.escapeXml(db.getProperty('db.user', '')),
-                password: XmlUtil.escapeXml(db.getProperty('db.password', ''))
-        )
-    }
-    doFirst {
-        if (!profileConfig.exists()) {
-            throw new GradleException("${profileConfig} not found, copy config/example.properties")
-        }
+    preserveFileTimestamps = true
+    manifest {
+        attributes 'Dependencies': 'org.infinispan'
     }
 }
 
@@ -198,24 +206,105 @@ tasks.register('jdbcDriver', Copy) {
     rename { 'postgresql.jar' }
 }
 
-tasks.register('deploy', Copy) {
-    group = 'lab1'
-    from tasks.named('war')
-    from(configurations.jdbc) {
-        rename { 'postgresql.jar' }
-    }
-    into "${wildflyHome}/standalone/deployments"
+def jakartaDbcp = layout.buildDirectory.file('dbcp/commons-dbcp2-jakarta.jar')
+def migrateDbcp = tasks.register('migrateDbcp', JavaExec) {
+    classpath = configurations.dbcpMigration
+    mainClass = 'org.apache.tomcat.jakartaee.MigrationCLI'
+    inputs.files(configurations.dbcpLibrary)
+    outputs.file(jakartaDbcp)
     doFirst {
-        if (!wildflyHome.exists()) {
+        def destination = jakartaDbcp.get().asFile
+        destination.parentFile.mkdirs()
+        setArgs(['-profile=EE', configurations.dbcpLibrary.singleFile.absolutePath, destination.absolutePath])
+    }
+}
+dependencies {
+    dbcpImplementation files(jakartaDbcp).builtBy(migrateDbcp)
+}
+
+def dbcpFactoryJar = tasks.register('dbcpFactoryJar', Jar) {
+    archiveFileName = 'lab1-dbcp-factory.jar'
+    from sourceSets.dbcp.output
+}
+
+def poolConfig = tasks.register('dbcpConfig') {
+    def destination = layout.buildDirectory.file('dbcp/pool.properties')
+    inputs.file(profileConfig)
+    outputs.file(destination)
+    doLast {
+        def db = loadDbConfig()
+        def properties = new Properties()
+        ['db.url', 'db.user', 'db.password'].each { key ->
+            properties.setProperty(key, db.getProperty(key))
+        }
+        def output = destination.get().asFile
+        output.parentFile.mkdirs()
+        output.withOutputStream { properties.store(it, null) }
+    }
+}
+
+def dbcpModule = tasks.register('dbcpModule', Sync) {
+    into layout.buildDirectory.dir('wildfly/modules/lab1/dbcp/main')
+    from dbcpFactoryJar
+    from configurations.dbcpRuntimeClasspath
+    from poolConfig
+    from 'config/wildfly/module.xml'
+}
+
+tasks.register('installDbcp', Copy) {
+    from dbcpModule
+    into "${wildflyHome}/modules/lab1/dbcp/main"
+    doFirst {
+        if (!new File(wildflyHome, 'jboss-modules.jar').isFile()) {
             throw new GradleException("WildFly not found in ${wildflyHome}, set wildflyHome in gradle.properties")
         }
     }
 }
 
+tasks.register('deploy', Copy) {
+    group = 'lab1'
+    dependsOn 'installDbcp'
+    from tasks.named('war')
+    into "${wildflyHome}/standalone/deployments"
+}
+
+tasks.register('configureDbcp') {
+    doLast {
+        def directory = new File(wildflyHome, 'standalone/configuration')
+        def source = new File(directory, 'standalone.xml')
+        def factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+        factory.namespaceAware = true
+        def document = factory.newDocumentBuilder().parse(source)
+        def subsystems = document.getElementsByTagNameNS('*', 'subsystem')
+        def naming = (0..<subsystems.length).collect { subsystems.item(it) }.find {
+            it.namespaceURI.startsWith('urn:jboss:domain:naming:')
+        }
+        if (naming == null) {
+            throw new GradleException("Naming subsystem not found in ${source}")
+        }
+        def namespace = naming.namespaceURI
+        def bindings = naming.getElementsByTagNameNS(namespace, 'bindings').item(0)
+        if (bindings == null) {
+            bindings = naming.insertBefore(document.createElementNS(namespace, 'bindings'), naming.firstChild)
+        }
+        def binding = document.createElementNS(namespace, 'object-factory')
+        binding.setAttribute('name', 'java:global/jdbc/lab1Dbcp')
+        binding.setAttribute('module', 'lab1.dbcp')
+        binding.setAttribute('class', 'core.dbcp.DbcpFactory')
+        bindings.appendChild(binding)
+        def output = new javax.xml.transform.stream.StreamResult(new File(directory, 'standalone-lab1.xml'))
+        javax.xml.transform.TransformerFactory.newInstance().newTransformer().transform(
+                new javax.xml.transform.dom.DOMSource(document), output)
+    }
+}
+
 tasks.register('up', Exec) {
     group = 'lab1'
-    dependsOn 'createAdmin', 'deploy'
-    commandLine wildflyScript('standalone')
+    dependsOn 'createAdmin', 'deploy', 'configureDbcp'
+    commandLine wildflyScript('standalone') + ['-c', 'standalone-lab1.xml']
+    if (providers.gradleProperty('cacheLog').isPresent()) {
+        args "-Dlab1.cache.log=${providers.gradleProperty('cacheLog').get()}"
+    }
     environment 'NOPAUSE', 'true'
     doFirst {
         println 'Application: http://localhost:8080/lab1/'
@@ -270,6 +359,25 @@ def jmeterRace = registerJmeterPlan('jmeterUniquenessRace', 'uniqueness-race', [
 jmeterRace.configure {
     dependsOn 'jdbcDriver'
     mustRunAfter jmeterLab2
+}
+
+def prepareJmeterLab3 = tasks.register('prepareJmeterLab3', Sync) {
+    from configurations.jmeterLab3Classpath
+    into layout.buildDirectory.dir('jmeter/lab3/lib')
+}
+
+def jmeterLab3 = registerJmeterPlan('jmeterLab3', 'lab3', [
+        "-Jlab3.dbConfig=${profileConfig.absolutePath}",
+        "-Jlab3.lib=${layout.buildDirectory.dir('jmeter/lab3/lib').get().asFile.absolutePath}",
+        '-Jjmeter.save.saveservice.response_data.on_error=true'
+])
+jmeterLab3.configure {
+    dependsOn prepareJmeterLab3
+    doFirst {
+        if (loadDbConfig().getProperty('db.url') != 'jdbc:postgresql://127.0.0.1:15432/studs') {
+            throw new GradleException('jmeterLab3 requires the dedicated PostgreSQL from Compose on 127.0.0.1:15432')
+        }
+    }
 }
 
 tasks.register('jmeter') {
